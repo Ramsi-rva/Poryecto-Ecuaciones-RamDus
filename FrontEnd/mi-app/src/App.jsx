@@ -6,6 +6,9 @@ import DistribucionDiscreta from './components/DistribucionDiscreta'
 import DistribucionChiF from './components/DistribucionChiF'
 import Inferencia from './components/Inferencia'
 import AnovaFisher from './components/AnovaFisher'
+import TamanoMuestra from './components/TamanoMuestra'
+import RegresionSimple from './components/RegresionSimple'
+import RegresionMultiple from './components/RegresionMultiple'
 import ColeccionProblemas from './components/ColeccionProblemas'
 import VarianzaPanel from './components/VarianzaPanel'
 import ValorEsperadoPanel from './components/ValorEsperadoPanel'
@@ -14,7 +17,8 @@ import heroImg from './media/fondo.png'
 
 const VISTAS = [
   'varianza', 'valor-esperado', 'distribucion-normal', 'distribucion-t',
-  'chi-f', 'discretas', 'inferencia', 'anova', 'coleccion-problemas',
+  'chi-f', 'discretas', 'inferencia', 'anova', 'tamano-muestra',
+  'regresion-simple', 'regresion-multiple', 'coleccion-problemas',
 ]
 
 // La vista vive en el hash de la URL (#varianza, #distribucion-t, …) para que
@@ -91,6 +95,18 @@ function App() {
     return <AnovaFisher onBack={() => setVista('menu')} />
   }
 
+  if (vista === 'tamano-muestra') {
+    return <TamanoMuestra onBack={() => setVista('menu')} />
+  }
+
+  if (vista === 'regresion-simple') {
+    return <RegresionSimple onBack={() => setVista('menu')} />
+  }
+
+  if (vista === 'regresion-multiple') {
+    return <RegresionMultiple onBack={() => setVista('menu')} />
+  }
+
   if (vista === 'coleccion-problemas') {
     return <ColeccionProblemas onBack={() => setVista('menu')} />
   }
@@ -124,7 +140,7 @@ function App() {
 
       <div className="menu-head">
         <h2 className="menu-title">Calculadoras</h2>
-        <span className="menu-count">9 herramientas</span>
+        <span className="menu-count">12 herramientas</span>
       </div>
 
       <div className="calculator-grid" onMouseMove={luz}>
@@ -232,7 +248,46 @@ function App() {
           <p>Compara varias medias: tabla ANOVA, F crítico, decisión y comparaciones por pares.</p>
           <span className="card-go" aria-hidden="true">Abrir →</span>
         </div>
-        <div className="calculator-card stagger" style={{ '--i': 8 }} {...abrir('coleccion-problemas')}>
+        <div className="calculator-card stagger" style={{ '--i': 8 }} {...abrir('tamano-muestra')}>
+          <div className="card-top">
+            <div className="card-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="7" cy="8" r="2" /><circle cx="14" cy="6" r="2" /><circle cx="17" cy="13" r="2" /><circle cx="9" cy="16" r="2" /><line x1="3" y1="21" x2="21" y2="21" />
+              </svg>
+            </div>
+            <span className="card-tag">Muestreo</span>
+          </div>
+          <h3>Tamaño de muestra</h3>
+          <p>Cuántos datos necesitas para estimar una media o una proporción con el margen de error que quieras.</p>
+          <span className="card-go" aria-hidden="true">Abrir →</span>
+        </div>
+        <div className="calculator-card stagger" style={{ '--i': 9 }} {...abrir('regresion-simple')}>
+          <div className="card-top">
+            <div className="card-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="3" y1="20" x2="21" y2="20" /><line x1="3" y1="20" x2="3" y2="4" /><line x1="5" y1="17" x2="20" y2="7" /><circle cx="8" cy="15" r="1.2" /><circle cx="13" cy="12" r="1.2" /><circle cx="17" cy="9" r="1.2" />
+              </svg>
+            </div>
+            <span className="card-tag">Regresión</span>
+          </div>
+          <h3>Regresión simple</h3>
+          <p>Recta de mínimos cuadrados, r, R², prueba de la pendiente, predicción y gráficas.</p>
+          <span className="card-go" aria-hidden="true">Abrir →</span>
+        </div>
+        <div className="calculator-card stagger" style={{ '--i': 10 }} {...abrir('regresion-multiple')}>
+          <div className="card-top">
+            <div className="card-icon">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 20 L12 14 L21 20 Z" /><path d="M3 20 V9 L12 3 L21 9 V20" /><line x1="12" y1="3" x2="12" y2="14" />
+              </svg>
+            </div>
+            <span className="card-tag">Regresión</span>
+          </div>
+          <h3>Regresión múltiple</h3>
+          <p>Varias variables explicativas: coeficientes, R² ajustada, prueba F, pruebas t y residuos.</p>
+          <span className="card-go" aria-hidden="true">Abrir →</span>
+        </div>
+        <div className="calculator-card stagger" style={{ '--i': 11 }} {...abrir('coleccion-problemas')}>
           <div className="card-top">
             <div className="card-icon">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

@@ -238,3 +238,6 @@
   .calculator-card { min-height: 0; }
   .card-go { opacity: 1; transform: none; }
 }
+
+.mate-link { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; margin: 0 0 28px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(143, 240, 224, 0.35); background: rgba(15, 181, 162, 0.12); color: #bff7ec; font-weight: 600; font-size: 1.02rem; text-decoration: none; transition: background 0.25s, transform 0.25s; }
+.mate-link:hover { background: rgba(15, 181, 162, 0.22); transform: translateY(-2px); }

@@ -138,6 +138,10 @@ function App() {
         />
       </figure>
 
+      <a className="mate-link" href="/matematica.html">
+        <span aria-hidden="true">∑</span> Calculadora Matemática: Series de Fourier →
+      </a>
+
       <div className="menu-head">
         <h2 className="menu-title">Calculadoras</h2>
         <span className="menu-count">12 herramientas</span>

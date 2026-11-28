@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Screen from '../components/Screen'
 import XYChart from '../components/XYChart'
 import { Field, Tiles, Step, Stage } from '../components/ui'
-import { definirFuncion, coeficientes, sumaParcial, errorRMS, simetria, fmtNum, fmtPi } from '../utils/fourier'
+import { definirFuncion, definirExpresion, valorExpr, coeficientes, sumaParcial, errorRMS, simetria, fmtNum, fmtPi } from '../utils/fourier'
 
 const NMAX = 200
 const NSLIDER = 100
@@ -18,6 +18,26 @@ const PRESETS = [
   { titulo: 'Pulso rectangular', a: '-pi', b: 'pi', filas: [['-pi', '-pi/2', '0'], ['-pi/2', 'pi/2', '1'], ['pi/2', 'pi', '0']] },
   { titulo: 'Escalera (3 niveles)', a: '0', b: '3', filas: [['0', '1', '1'], ['1', '2', '2'], ['2', '3', '3']] },
   { titulo: 'Pulso asimétrico', a: '0', b: '2pi', filas: [['0', 'pi/2', '3'], ['pi/2', '2pi', '0']] },
+]
+
+// Ejercicios de la Actividad 4.3 (la actividad usa a₀ = promedio de f)
+const PDF_PRESETS = [
+  {
+    titulo: 'i) x² en (−π, π)', a: '-pi', b: 'pi', f: 'x^2', param: '1',
+    ref: 'f(x) = π²/3 + Σ [ 4(−1)ⁿ/n² ] cos(nx)',
+  },
+  {
+    titulo: 'ii) x² en (0, 2π)', a: '0', b: '2pi', f: 'x^2', param: '1',
+    ref: 'f(x) = 4π²/3 + Σ [ (4/n²) cos(nx) − (4π/n) sen(nx) ]',
+  },
+  {
+    titulo: 'iii) eᵃˣ en (−π, π)', a: '-pi', b: 'pi', f: 'e^(a*x)', param: '1',
+    ref: 'f(x) = senh(aπ)/(aπ) + Σ [ 2 senh(aπ)(−1)ⁿ / (π(a² + n²)) ] (a cos(nx) − n sen(nx))',
+  },
+  {
+    titulo: 'iv) (π − x)·sen x en (−π, π)', a: '-pi', b: 'pi', f: '(pi - x)*sin(x)', param: '1',
+    ref: 'f(x) = −1 + ½ cos x + π sen x + Σ (n≥2) [ 2(−1)ⁿ/(n² − 1) ] cos(nx)',
+  },
 ]
 
 let contador = 0
@@ -59,8 +79,21 @@ function construirGrafica(def, coef, N, periodos) {
     const x = x0 + ((x1 - x0) * i) / muestras
     pts.push([x, sumaParcial(def, coef, N, x)])
   }
+  let originales
+  if (def.modo === 'expr') {
+    const m = Math.min(1200, 400 * periodos)
+    const fp = []
+    for (let i = 0; i <= m; i++) {
+      const x = x0 + ((x1 - x0) * i) / m
+      const y = valorExpr(def, x)
+      if (Number.isFinite(y)) fp.push([x, y])
+    }
+    originales = [{ pts: fp, color: '#ffd98f', width: 3.2 }]
+  } else {
+    originales = segmentos(def, periodos).map((pts2) => ({ pts: pts2, color: '#ffd98f', width: 3.2 }))
+  }
   const curves = [
-    ...segmentos(def, periodos).map((pts2) => ({ pts: pts2, color: '#ffd98f', width: 3.2 })),
+    ...originales,
     { pts, color: '#7ee8d6', width: 2.2 },
   ]
   return { curves }
@@ -103,11 +136,15 @@ const termino = (n, w, x) => n * w * x
 // ── Componente ───────────────────────────────────────────────
 
 export default function SeriesFourier({ onBack }) {
-  const [a, setA] = useState(PRESETS[0].a)
-  const [b, setB] = useState(PRESETS[0].b)
+  const [modo, setModo] = useState('expr')
+  const [a, setA] = useState(PDF_PRESETS[0].a)
+  const [b, setB] = useState(PDF_PRESETS[0].b)
   const [filas, setFilas] = useState(() => filasDe(PRESETS[0]))
+  const [fTxt, setFTxt] = useState(PDF_PRESETS[0].f)
+  const [param, setParam] = useState(PDF_PRESETS[0].param)
+  const [ref, setRef] = useState({ txt: PDF_PRESETS[0].ref, key: `${PDF_PRESETS[0].a}|${PDF_PRESETS[0].b}|${PDF_PRESETS[0].f}` })
   const [n, setN] = useState(5)
-  const [mitad, setMitad] = useState('mitad')
+  const [mitad, setMitad] = useState('prom')
   const [periodos, setPeriodos] = useState(3)
   const [reproduce, setReproduce] = useState(false)
   const [detalleN, setDetalleN] = useState(1)
@@ -123,7 +160,10 @@ export default function SeriesFourier({ onBack }) {
     return () => clearInterval(id)
   }, [activo])
 
-  const def = useMemo(() => definirFuncion(a, b, filas), [a, b, filas])
+  const def = useMemo(
+    () => (modo === 'expr' ? definirExpresion(a, b, fTxt, param) : definirFuncion(a, b, filas)),
+    [modo, a, b, filas, fTxt, param],
+  )
   const coef = useMemo(() => (def.error ? null : coeficientes(def, NMAX, mitad === 'mitad')), [def, mitad])
 
   const setNum = (v) => {
@@ -131,7 +171,11 @@ export default function SeriesFourier({ onBack }) {
     setN(Number.isFinite(k) ? Math.min(NMAX, Math.max(1, k)) : 1)
   }
   const cambiarFila = (id, campo, v) => setFilas((fs) => fs.map((f) => (f.id === id ? { ...f, [campo]: v } : f)))
-  const cargar = (p) => { setA(p.a); setB(p.b); setFilas(filasDe(p)); setReproduce(false) }
+  const cargar = (p) => { setModo('escalon'); setA(p.a); setB(p.b); setFilas(filasDe(p)); setMitad('mitad'); setReproduce(false) }
+  const cargarPdf = (p) => {
+    setModo('expr'); setA(p.a); setB(p.b); setFTxt(p.f); setParam(p.param); setMitad('prom'); setReproduce(false)
+    setRef({ txt: p.ref, key: `${p.a}|${p.b}|${p.f}` })
+  }
   const play = () => {
     if (activo) { setReproduce(false); return }
     if (n >= NSLIDER) setN(1)
@@ -146,6 +190,7 @@ export default function SeriesFourier({ onBack }) {
   const sim = ok ? simetria(coef, N) : null
   const serie = ok ? textoSerie(def, coef, N) : ''
   const nzTotal = ok ? terminosNoNulos(coef, N) : 0
+  const refAct = modo === 'expr' && ref.key === `${a}|${b}|${fTxt}` ? ref.txt : ''
 
   const resultado = def?.error
     ? { error: def.error }
@@ -175,19 +220,45 @@ export default function SeriesFourier({ onBack }) {
     <Screen title="Series de Fourier" onBack={onBack} wide>
       <div className="calc-grid">
         <form className="panel" onSubmit={(e) => e.preventDefault()} noValidate>
-          <Step n="1" title="Función escalonada">
-            <p className="step-note">
-              Define el periodo [inicio, fin) y el valor constante de cada tramo. Puedes escribir π como <b>pi</b> y usar
-              fracciones (pi/2, 3pi/4). Lo que no cubran los tramos vale 0.
+          <Step n="1" title="Función">
+            <Tiles label="Tipo de función" value={modo} onChange={(v) => { setModo(v); setReproduce(false) }} options={[
+              { value: 'expr', sym: 'f(x)', title: 'Función general', desc: 'Escribe f(x), p. ej. x^2 o (pi - x)*sin(x)' },
+              { value: 'escalon', sym: '▁▔', title: 'Escalonada', desc: 'Tramos con valor constante' },
+            ]} />
+            <p className="step-note" style={{ marginTop: 18 }}>
+              {modo === 'expr'
+                ? 'Escribe f(x) y el intervalo (a, b); la función se repite con periodo T = b − a. Usa x, pi, e, sin(), cos(), exp() y * para multiplicar (a*x).'
+                : 'Define el periodo [inicio, fin) y el valor constante de cada tramo. Puedes escribir π como pi y usar fracciones (pi/2, 3pi/4). Lo que no cubran los tramos vale 0.'}
             </p>
             <div className="field-row">
-              <Field label="Inicio del periodo" adorn="a">
+              <Field label={modo === 'expr' ? 'Inicio del intervalo' : 'Inicio del periodo'} adorn={modo === 'expr' ? 'x₀' : 'a'}>
                 <input className="field-input" type="text" value={a} onChange={(e) => setA(e.target.value)} placeholder="-pi" />
               </Field>
-              <Field label="Fin del periodo" adorn="b">
+              <Field label={modo === 'expr' ? 'Fin del intervalo' : 'Fin del periodo'} adorn={modo === 'expr' ? 'x₁' : 'b'}>
                 <input className="field-input" type="text" value={b} onChange={(e) => setB(e.target.value)} placeholder="pi" />
               </Field>
             </div>
+            {modo === 'expr' && (
+              <>
+                <div style={{ marginTop: 18 }}>
+                  <Field label="Función f(x)" adorn="f(x)=">
+                    <input className="field-input" type="text" value={fTxt} onChange={(e) => setFTxt(e.target.value)} placeholder="x^2" spellCheck={false} />
+                  </Field>
+                </div>
+                <div style={{ marginTop: 18, maxWidth: 240 }}>
+                  <Field label="Parámetro a (si f lo usa)" adorn="a">
+                    <input className="field-input" type="text" value={param} onChange={(e) => setParam(e.target.value)} placeholder="1" />
+                  </Field>
+                </div>
+                <p className="step-note" style={{ margin: '18px 0 8px' }}>Ejercicios de la Actividad 4.3:</p>
+                <div className="chips" style={{ margin: 0 }}>
+                  {PDF_PRESETS.map((p) => (
+                    <button key={p.titulo} type="button" className="chip chip-btn" onClick={() => cargarPdf(p)}>{p.titulo}</button>
+                  ))}
+                </div>
+              </>
+            )}
+            {modo === 'escalon' && <>
             <div className="rows" style={{ marginTop: 18 }}>
               {filas.map((f, i) => (
                 <div key={f.id} className="row-item">
@@ -214,6 +285,7 @@ export default function SeriesFourier({ onBack }) {
                 <button key={p.titulo} type="button" className="chip chip-btn" onClick={() => cargar(p)}>{p.titulo}</button>
               ))}
             </div>
+            </>}
           </Step>
 
           <Step n="2" title="Gráfica y serie">
@@ -251,11 +323,11 @@ export default function SeriesFourier({ onBack }) {
               xLabel="x"
               yLabel="f(x)"
               height={0.5}
-              label={`Función escalonada (dorado) y suma parcial de Fourier con n = ${N} (verde).`}
+              label={`Función f(x) (dorado) y suma parcial de Fourier con n = ${N} (verde).`}
             />
             {ok && (
               <p className="block-note" style={{ margin: '12px 4px 0' }}>
-                <b style={{ color: '#ffd98f' }}>Dorado</b>: la función escalonada · <b style={{ color: '#7ee8d6' }}>Verde</b>: serie de Fourier con n = {N}
+                <b style={{ color: '#ffd98f' }}>Dorado</b>: la función f(x) · <b style={{ color: '#7ee8d6' }}>Verde</b>: serie de Fourier con n = {N}
               </p>
             )}
           </Stage>
@@ -266,16 +338,24 @@ export default function SeriesFourier({ onBack }) {
                 <h3 className="block-title">Coeficientes de Fourier</h3>
                 <p className="block-note">
                   Periodo T = b − a = <b>{fmtPi(def.T)}</b>, semiperiodo L = T/2 = <b>{fmtPi(def.L)}</b> y ω = 2π/T = <b>{fmtPi(def.w)}</b>.
-                  Como f es constante en cada tramo, las integrales se resuelven exactas.
+                  {def.modo === 'expr'
+                    ? 'Las integrales se calculan numéricamente (regla de Simpson, 8000 subintervalos).'
+                    : 'Como f es constante en cada tramo, las integrales se resuelven exactas.'}
                 </p>
                 <div className="formula-list">
+                  {def.modo === 'expr' ? (
+                    <p className="formula">
+                      a₀ = ({mitad === 'mitad' ? '2' : '1'}/T) ∫ f(x) dx = <b className="highlight">{menos(fmtNum(coef.a0))}</b>
+                    </p>
+                  ) : (
                   <p className="formula">
                     a₀ = ({mitad === 'mitad' ? '2' : '1'}/T) ∫ f(x) dx = ({mitad === 'mitad' ? '2' : '1'}/{fmtPi(def.T)})
                     [ {def.tramos.map((t) => `${menos(fmtNum(t.c))}·(${fmtPi(t.x2)} − ${menos(fmtPi(t.x1)).replace(/^(.*)$/, (m) => (m.startsWith('−') ? `(${m})` : m))})`).join(' + ')} ]
                     {' '}= <b className="highlight">{menos(fmtNum(coef.a0))}</b>
                   </p>
-                  <p className="formula">aₙ = (2/T) ∫ f(x) cos(nωx) dx = (1/nπ) Σ c·[ sen(nωx₂) − sen(nωx₁) ]</p>
-                  <p className="formula">bₙ = (2/T) ∫ f(x) sen(nωx) dx = (1/nπ) Σ c·[ cos(nωx₁) − cos(nωx₂) ]</p>
+                  )}
+                  <p className="formula">aₙ = (2/T) ∫ f(x) cos(nωx) dx{def.modo === 'expr' ? '' : ' = (1/nπ) Σ c·[ sen(nωx₂) − sen(nωx₁) ]'}</p>
+                  <p className="formula">bₙ = (2/T) ∫ f(x) sen(nωx) dx{def.modo === 'expr' ? '' : ' = (1/nπ) Σ c·[ cos(nωx₁) − cos(nωx₂) ]'}</p>
                 </div>
 
                 <div className="table-wrap" style={{ marginTop: 16 }}>
@@ -295,7 +375,7 @@ export default function SeriesFourier({ onBack }) {
                   </button>
                 )}
 
-                <details style={{ marginTop: 18 }}>
+                {def.modo !== 'expr' && <details style={{ marginTop: 18 }}>
                   <summary className="block-note" style={{ cursor: 'pointer', margin: 0 }}>Ver el desarrollo de un coeficiente</summary>
                   <div style={{ marginTop: 14, maxWidth: 220 }}>
                     <Field label="n" adorn={null}>
@@ -313,7 +393,7 @@ export default function SeriesFourier({ onBack }) {
                       {' '}= <b className="highlight">{menos(fmtNum(coef.bn[nd]))}</b>
                     </p>
                   </div>
-                </details>
+                </details>}
 
                 {(sim.anCero || sim.bnCero) && (
                   <p className="block-note note-ok" style={{ margin: '16px 0 0' }}>
@@ -332,6 +412,12 @@ export default function SeriesFourier({ onBack }) {
                   f(x) ≈ {mitad === 'mitad' ? 'a₀/2' : 'a₀'} + Σ [ aₙ cos(nωx) + bₙ sen(nωx) ], con ω = {fmtPi(def.w)}. Con los coeficientes obtenidos y n = {N}:
                 </p>
                 <p className="serie-box">{serie}</p>
+                {refAct && (
+                  <>
+                    <p className="block-note" style={{ margin: '14px 0 6px' }}>Serie exacta de la Actividad 4.3 (desarrollo analítico):</p>
+                    <p className="serie-box">{refAct}</p>
+                  </>
+                )}
                 <div className="export-bar" style={{ marginTop: 12 }}>
                   <button type="button" className="btn-mini" onClick={copiar}>Copiar serie</button>
                   <span className="export-msg" role="status">{msg}</span>

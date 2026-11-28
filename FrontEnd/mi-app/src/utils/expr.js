@@ -1,10 +1,14 @@
 // ─────────────────────────────────────────────────────────────
 // expr.js — Evaluador seguro de expresiones numéricas (sin eval)
-// Admite: números, pi / π, e, + − * / ^, paréntesis, sqrt() y abs(),
+// Admite: números, pi / π, e, + − * / ^, paréntesis, sqrt(), abs(), sin()/sen(),
+// cos(), tan(), exp(), ln() y variables opcionales (x, a…),
 // y multiplicación implícita (2pi, 3(1+2), pi/2).
 // ─────────────────────────────────────────────────────────────
 
-const FUNCS = { sqrt: Math.sqrt, abs: Math.abs }
+const FUNCS = {
+  sqrt: Math.sqrt, abs: Math.abs, sin: Math.sin, sen: Math.sin, cos: Math.cos,
+  tan: Math.tan, exp: Math.exp, ln: Math.log,
+}
 const CONSTS = { pi: Math.PI, π: Math.PI, e: Math.E }
 
 function tokenize(src) {
@@ -25,8 +29,8 @@ function tokenize(src) {
   return tokens
 }
 
-// Devuelve { value } o { error }
-export function evalExpr(src) {
+// `vars` permite variables (p. ej. { x: 1, a: 2 }). Devuelve { value } o { error }
+export function evalExpr(src, vars = {}) {
   try {
     const text = String(src ?? '').trim()
     if (text === '') return { error: 'vacío' }
@@ -48,8 +52,10 @@ export function evalExpr(src) {
           if (!c || c.v !== ')') throw new Error('Falta ")"')
           return FUNCS[t.v](v)
         }
+        if (Object.hasOwn(vars, t.v)) return vars[t.v]
         if (t.v in CONSTS) return CONSTS[t.v]
-        throw new Error(`"${t.v}" no se reconoce (usa pi, e, sqrt o abs)`)
+        const extra = Object.keys(vars).length ? `, ${Object.keys(vars).join(', ')}, sin, cos, exp; escribe a*x con *` : ''
+        throw new Error(`"${t.v}" no se reconoce (usa pi, e, sqrt o abs${extra})`)
       }
       if (t.v === '(') {
         const v = add()

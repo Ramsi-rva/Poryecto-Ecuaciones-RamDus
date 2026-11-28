@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { evalExpr } from './expr'
 import {
-  definirFuncion, coeficientes, sumaParcial, valorF, errorRMS, simetria, fmtPi, fmtNum,
+  definirFuncion, definirExpresion, coeficientes, sumaParcial, valorF, errorRMS, simetria, fmtPi, fmtNum,
 } from './fourier'
 
 const close = (a, b, tol = 1e-9) => expect(Math.abs(a - b)).toBeLessThan(tol)
@@ -123,5 +123,56 @@ describe('periodicidad y formato', () => {
     expect(fmtPi(2)).toBe('2')
     expect(fmtNum(1.27323954)).toBe('1.2732')
     expect(fmtNum(-1e-14)).toBe('0')
+  })
+})
+
+// ── Actividad 4.3: fórmulas cerradas del PDF vs. integración numérica ──
+describe('definirExpresion (Actividad 4.3)', () => {
+  const PI = Math.PI
+  const sinh = Math.sinh
+  const casos = [
+    {
+      nombre: 'i) x² en (−π, π)', a: '-pi', b: 'pi', f: 'x^2', param: '1',
+      a0: () => PI ** 2 / 3, an: (n) => (4 * (-1) ** n) / n ** 2, bn: () => 0,
+    },
+    {
+      nombre: 'ii) x² en (0, 2π)', a: '0', b: '2pi', f: 'x^2', param: '1',
+      a0: () => (4 * PI ** 2) / 3, an: (n) => 4 / n ** 2, bn: (n) => (-4 * PI) / n,
+    },
+    {
+      nombre: 'iii) e^(ax) en (−π, π), a = 1.5', a: '-pi', b: 'pi', f: 'e^(a*x)', param: '1.5',
+      a0: () => sinh(1.5 * PI) / (1.5 * PI),
+      an: (n) => (2 * 1.5 * (-1) ** n * sinh(1.5 * PI)) / (PI * (1.5 ** 2 + n * n)),
+      bn: (n) => (-2 * n * (-1) ** n * sinh(1.5 * PI)) / (PI * (1.5 ** 2 + n * n)),
+    },
+    {
+      nombre: 'iv) (π − x)·sen x en (−π, π)', a: '-pi', b: 'pi', f: '(pi - x)*sin(x)', param: '1',
+      a0: () => -1,
+      an: (n) => (n === 1 ? 0.5 : (2 * (-1) ** n) / (n * n - 1)),
+      bn: (n) => (n === 1 ? PI : 0),
+    },
+  ]
+  for (const c of casos) {
+    it(c.nombre, () => {
+      const def = definirExpresion(c.a, c.b, c.f, c.param)
+      expect(def.error).toBeUndefined()
+      const coef = coeficientes(def, 30, false) // convención del PDF: a₀ = promedio
+      close(coef.a0, c.a0(), 1e-6)
+      for (let n = 1; n <= 30; n++) {
+        close(coef.an[n], c.an(n), 1e-6)
+        close(coef.bn[n], c.bn(n), 1e-6)
+      }
+    })
+  }
+  it('valida entradas', () => {
+    expect(definirExpresion('-pi', 'pi', '', '1').error).toMatch(/Escribe/)
+    expect(definirExpresion('-pi', 'pi', 'x/0', '1').error).toBeTruthy()
+    expect(definirExpresion('-pi', 'pi', 'ax', '1').error).toMatch(/a\*x/)
+    expect(definirExpresion('pi', '-pi', 'x', '1').error).toBeTruthy()
+  })
+  it('el error RMS decrece con n', () => {
+    const def = definirExpresion('-pi', 'pi', 'x^2', '1')
+    const coef = coeficientes(def, 50, false)
+    expect(errorRMS(def, coef, 50)).toBeLessThan(errorRMS(def, coef, 3))
   })
 })

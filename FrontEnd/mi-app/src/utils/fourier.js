@@ -54,8 +54,65 @@ export function definirFuncion(aTxt, bTxt, filas) {
   return { a, b, T: b - a, L: (b - a) / 2, w: (2 * Math.PI) / (b - a), tramos }
 }
 
+// ── Modo f(x) general: expresión en x, integrales por Simpson ─────────
+
+const MUESTRAS = 8000 // par; subintervalos de Simpson
+
+// Valida la expresión y la muestrea en [a, b]. Devuelve { error } o la definición.
+export function definirExpresion(aTxt, bTxt, fTxt, paramTxt = '1') {
+  const A = evalExpr(aTxt)
+  const B = evalExpr(bTxt)
+  if (A.error) return { error: `Inicio del intervalo: ${A.error === 'vacío' ? 'escribe un valor (p. ej. -pi)' : A.error}.` }
+  if (B.error) return { error: `Fin del intervalo: ${B.error === 'vacío' ? 'escribe un valor (p. ej. pi)' : B.error}.` }
+  if (!(B.value > A.value)) return { error: 'El fin del intervalo debe ser mayor que el inicio.' }
+  const P = String(paramTxt).trim() === '' ? { value: 1 } : evalExpr(paramTxt)
+  if (P.error) return { error: `Parámetro a: ${P.error}.` }
+  if (String(fTxt).trim() === '') return { error: 'Escribe la función f(x), por ejemplo x^2 o (pi - x)*sin(x).' }
+  const a = A.value
+  const b = B.value
+  const T = b - a
+  const h = T / MUESTRAS
+  const ys = new Float64Array(MUESTRAS + 1)
+  for (let i = 0; i <= MUESTRAS; i++) {
+    const x = a + i * h
+    const r = evalExpr(fTxt, { x, a: P.value })
+    if (r.error) return { error: `f(x): ${r.error} (en x = ${fmtNum(x)}).` }
+    ys[i] = r.value
+  }
+  const def = { modo: 'expr', a, b, T, L: T / 2, w: (2 * Math.PI) / T, h, ys, fTxt, param: P.value }
+  def.intF2 = simpson(ys, h, (_, y) => y * y)
+  return def
+}
+
+function simpson(ys, h, g) {
+  const M = ys.length - 1
+  let s = g(0, ys[0]) + g(M, ys[M])
+  for (let i = 1; i < M; i++) s += (i % 2 ? 4 : 2) * g(i, ys[i])
+  return (s * h) / 3
+}
+
+// f en x (extensión periódica) para dibujar el modo expresión
+export function valorExpr(def, x) {
+  const u = def.a + ((((x - def.a) % def.T) + def.T) % def.T)
+  const r = evalExpr(def.fTxt, { x: u, a: def.param })
+  return r.error ? NaN : r.value
+}
+
+function coeficientesNum(def, N, mitad) {
+  const { T, w, a, h, ys } = def
+  const a0 = simpson(ys, h, (_, y) => y) * (mitad ? 2 / T : 1 / T)
+  const an = [0]
+  const bn = [0]
+  for (let n = 1; n <= N; n++) {
+    an.push((2 / T) * simpson(ys, h, (i, y) => y * Math.cos(n * w * (a + i * h))))
+    bn.push((2 / T) * simpson(ys, h, (i, y) => y * Math.sin(n * w * (a + i * h))))
+  }
+  return { a0, an, bn, mitad }
+}
+
 // Coeficientes hasta N. Devuelve { a0, an[1..N], bn[1..N] } (índice 0 de an/bn sin uso)
 export function coeficientes(def, N, mitad = true) {
+  if (def.modo === 'expr') return coeficientesNum(def, N, mitad)
   const { T, w, tramos } = def
   let a0 = 0
   for (const t of tramos) a0 += t.c * (t.x2 - t.x1)
@@ -98,7 +155,7 @@ export function valorF(def, x) {
 //   ‖f − S_N‖² = ∫f² − (T/2)(a₀²/2 + Σ(aₙ² + bₙ²))   (con a₀ = (2/T)∫f)
 export function errorRMS(def, coef, N) {
   const { T, tramos } = def
-  const intF2 = tramos.reduce((s, t) => s + t.c * t.c * (t.x2 - t.x1), 0)
+  const intF2 = def.intF2 ?? tramos.reduce((s, t) => s + t.c * t.c * (t.x2 - t.x1), 0)
   const a0 = coef.mitad ? coef.a0 : 2 * coef.a0 // forma estándar
   let suma = (a0 * a0) / 2
   for (let n = 1; n <= N; n++) suma += coef.an[n] ** 2 + coef.bn[n] ** 2
